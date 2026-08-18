@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Ghibli Studio Sanctuary - Legends of Music</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+body {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  margin: 0; padding: 0; overflow: hidden;
+  background-color: #08060a; color: #f8f9fa; user-select: none;
+}
+#canvas-container { width: 100vw; height: 100vh; position: absolute; top: 0; left: 0; z-index: 1; }
+.glass-panel {
+  background: rgba(18,15,23,0.82);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.12);
+  box-shadow: 0 20px 40px rgba(0,0,0,0.7);
+}
+.glow-gold { box-shadow: 0 0 25px rgba(212,163,89,0.4); }
+.custom-scroll::-webkit-scrollbar { height: 4px; }
+.custom-scroll::-webkit-scrollbar-thumb { background: rgba(212,163,89,0.4); border-radius: 4px; }
+@keyframes pulse-glow {
+  0%,100% { box-shadow: 0 0 15px rgba(212,163,89,0.3); }
+  50% { box-shadow: 0 0 30px rgba(212,163,89,0.7); }
+}
+.active-player-glow { animation: pulse-glow 2.5s infinite ease-in-out; }
+</style>
+</head>
+<body class="w-screen h-screen overflow-hidden bg-neutral-950 text-neutral-100">
+<div id="canvas-container"></div>
+
+<!-- UI Overlay Layer -->
+<div class="relative z-10 flex flex-col justify-between w-full h-full p-4 sm:p-6 pointer-events-none">
+
+  <!-- Header -->
+  <header class="flex justify-between items-center w-full pointer-events-auto flex-wrap gap-3">
+    <div class="flex items-center space-x-3">
+      <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-500 to-amber-300 flex items-center justify-center text-neutral-950 shadow-lg shadow-amber-500/25">
+        <i class="fa-solid fa-compact-disc text-lg"></i>
+      </div>
+      <div>
+        <h1 class="text-base font-bold tracking-wide text-neutral-100">Ghibli Studio Sanctuary</h1>
+        <p class="text-xs text-amber-400/90 font-medium">3D Interactive Musical Room</p>
+      </div>
+    </div>
+    <div class="flex items-center space-x-2 sm:space-x-3 flex-wrap justify-end gap-y-2">
+      <!-- Mood Presets -->
+      <div class="glass-panel rounded-2xl p-1 flex items-center space-x-1 border border-white/10">
+        <button onclick="setAtmosphereMood('sunset')" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-amber-300 hover:bg-amber-500/20 transition flex items-center space-x-1.5">
+          <i class="fa-solid fa-sun text-amber-400"></i><span class="hidden sm:inline">Sunset</span>
+        </button>
+        <button onclick="setAtmosphereMood('midnight')" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-indigo-300 hover:bg-indigo-500/20 transition flex items-center space-x-1.5">
+          <i class="fa-solid fa-moon text-indigo-400"></i><span class="hidden sm:inline">Midnight</span>
+        </button>
+        <button onclick="setAtmosphereMood('forest')" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 transition flex items-center space-x-1.5">
+          <i class="fa-solid fa-tree text-emerald-400"></i><span class="hidden sm:inline">Forest</span>
+        </button>
+      </div>
+      <button id="audio-toggle" onclick="toggleAudio()" class="p-2.5 rounded-2xl glass-panel text-neutral-300 hover:text-amber-400 border border-white/10 transition">
+        <i id="audio-icon" class="fa-solid fa-volume-high text-amber-400 text-sm"></i>
+      </button>
+      <button id="auto-rotate-toggle" onclick="toggleAutoRotate()" class="px-3.5 py-2.5 rounded-2xl glass-panel text-xs font-semibold text-neutral-200 hover:text-amber-300 border border-white/10 transition flex items-center space-x-2">
+        <i id="rotate-icon" class="fa-solid fa-rotate text-amber-400"></i>
+        <span id="rotate-text">Auto 360°</span>
+      </button>
+      <button onclick="resetCameraView()" class="px-3.5 py-2.5 rounded-2xl glass-panel text-xs font-semibold text-neutral-200 hover:text-amber-300 border border-white/10 transition flex items-center space-x-1.5">
+        <i class="fa-solid fa-arrows-to-eye"></i><span class="hidden md:inline">Reset</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Music Player -->
+  <div id="music-player-container" class="w-full flex justify-center pointer-events-none my-auto transition-all duration-500 transform translate-y-4 opacity-0">
+    <div class="glass-panel active-player-glow rounded-3xl p-4 sm:p-5 max-w-lg w-full flex flex-col space-y-3 pointer-events-auto border border-amber-500/30">
+      <div class="flex items-center space-x-4">
+        <div class="relative w-14 h-14 rounded-2xl overflow-hidden border-2 border-amber-400/80 shadow-md shrink-0 bg-neutral-800">
+          <img id="player-avatar" src="" alt="Artist" class="w-full h-full object-cover">
+          <div id="playing-indicator" class="absolute inset-0 bg-black/40 flex items-center justify-center">
+            <i class="fa-solid fa-music text-amber-300 text-sm animate-bounce"></i>
+          </div>
+        </div>
+        <div class="flex-1 min-w-0">
+          <h3 id="player-title" class="text-sm sm:text-base font-bold text-neutral-100 truncate">Song Title</h3>
+          <p id="player-artist" class="text-xs text-amber-400/90 font-medium truncate">Artist Name</p>
+          <div class="flex items-center space-x-2 mt-2">
+            <span id="player-current-time" class="text-[10px] text-neutral-400 font-mono">0:00</span>
+            <div class="flex-1 h-1.5 bg-neutral-800/80 rounded-full overflow-hidden relative cursor-pointer" onclick="seekSong(event)">
+              <div id="player-progress-bar" class="h-full bg-gradient-to-r from-amber-500 to-amber-300 rounded-full w-0 transition-all duration-200"></div>
+            </div>
+            <span id="player-total-time" class="text-[10px] text-neutral-400 font-mono">3:45</span>
+          </div>
+        </div>
+        <button onclick="closeMusicPlayer()" class="text-neutral-400 hover:text-amber-400 text-sm p-1.5 rounded-xl hover:bg-white/5 transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="flex items-center justify-center space-x-6 pt-1 border-t border-white/5">
+        <button onclick="playPrevLegend()" class="text-neutral-300 hover:text-amber-400 transition text-sm p-2"><i class="fa-solid fa-backward-step"></i></button>
+        <button id="player-play-btn" onclick="togglePlayPause()" class="w-10 h-10 rounded-2xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold flex items-center justify-center transition shadow-lg shadow-amber-500/30 text-base">
+          <i id="player-play-icon" class="fa-solid fa-pause"></i>
+        </button>
+        <button onclick="playNextLegend()" class="text-neutral-300 hover:text-amber-400 transition text-sm p-2"><i class="fa-solid fa-forward-step"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="flex flex-col sm:flex-row justify-between items-center w-full gap-3 pointer-events-auto">
+    <div class="flex items-center space-x-2 overflow-x-auto max-w-full py-1 custom-scroll">
+      <button onclick="focusInteractiveZone('legends')" class="px-4 py-2 rounded-xl glass-panel border border-amber-500/40 text-xs font-semibold text-amber-300 hover:bg-amber-500/10 transition flex items-center space-x-2 whitespace-nowrap">
+        <i class="fa-solid fa-crown text-amber-400"></i><span>Legends Wall</span>
+      </button>
+      <button onclick="focusInteractiveZone('cupboard')" class="px-4 py-2 rounded-xl glass-panel border border-amber-500/40 text-xs font-semibold text-amber-300 hover:bg-amber-500/10 transition flex items-center space-x-2 whitespace-nowrap">
+        <i class="fa-solid fa-door-closed text-amber-400"></i><span>Mahogany Armoire</span>
+      </button>
+      <button onclick="focusInteractiveZone('piano')" class="px-4 py-2 rounded-xl glass-panel border border-amber-500/40 text-xs font-semibold text-amber-300 hover:bg-amber-500/10 transition flex items-center space-x-2 whitespace-nowrap">
+        <i class="fa-solid fa-music text-amber-400"></i><span>Upright Piano</span>
+      </button>
+    </div>
+    <p class="text-[11px] text-neutral-400/90 bg-neutral-900/70 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/10 shadow-lg">
+      ✨ Click any legend frame to play music • Double-click armoire to open • Drag to orbit 360°
+    </p>
+  </footer>
+
+</div><!-- end overlay -->
+
+<!-- Audio & Player Logic -->
+<script>
+const LEGENDS_DATA = [
+  {id:'ilayaraja',name:'Ilaiyaraaja',subtitle:'Maestro / Music Genius',song:'Ilaya Nila Pozhigiradhe',duration:'5:48',
+   notes:[261.63,329.63,392.00,523.25,493.88,392.00,329.63,261.63],
+   imageFile:'illaya raja.png',avatar:'illaya raja.png',color:'#e67e22'},
+  {id:'msv',name:'M. S. Viswanathan',subtitle:'Mellisai Mannar / Composer',song:'En Annan Thaan Endhan Annachi',duration:'4:10',
+   notes:[293.66,349.23,392.00,440.00,493.88,440.00,392.00,349.23],
+   imageFile:'msv.png',avatar:'msv.png',color:'#d4a359'},
+  {id:'spb',name:'S. P. Balasubrahmanyam',subtitle:'Padma Vibhushan / Singer',song:'Tere Mere Beech Mein',duration:'4:22',
+   notes:[329.63,392.00,440.00,493.88,523.25,587.33,659.25,523.25],
+   imageFile:'SPB.png',avatar:'SPB.png',color:'#f59e0b'},
+  {id:'janaki',name:'S. Janaki',subtitle:'Gaana Kokila / Singer',song:'Ninaithale Inikkum',duration:'3:55',
+   notes:[440.00,523.25,587.33,659.25,740.00,659.25,587.33,440.00],
+   imageFile:'janaki.png',avatar:'janaki.png',color:'#a78bfa'},
+  {id:'chithra',name:'K. S. Chithra',subtitle:'Melody Queen / Singer',song:'Kannalane Enadhu Kannalane',duration:'4:15',
+   notes:[349.23,440.00,523.25,698.46,659.25,523.25,440.00,349.23],
+   imageFile:'chitra.png',avatar:'chitra.png',color:'#2ecc71'}
+];
+
+class StudioAudioEngine {
+  constructor() {
+    this.ctx = null; this.isMuted = false;
+    this.currentPlaybackInterval = null; this.currentNoteIndex = 0;
+    this.isPlaying = false; this.activeLegendIndex = -1;
+    this.songTimer = 0; this.songTimerInterval = null;
+  }
+  init() {
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  }
+  playChime(freq=523.25) {
+    if (this.isMuted) return; this.init();
+    const osc=this.ctx.createOscillator(), gain=this.ctx.createGain();
+    osc.type='sine'; osc.frequency.setValueAtTime(freq,this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(freq*1.5,this.ctx.currentTime+0.35);
+    gain.gain.setValueAtTime(0.12,this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001,this.ctx.currentTime+1.2);
+    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(); osc.stop(this.ctx.currentTime+1.2);
+  }
+  playPianoChord() {
+    if (this.isMuted) return; this.init();
+    [261.63,329.63,392.00,493.88,587.33,659.25,783.99].forEach((freq,i)=>{
+      const osc=this.ctx.createOscillator(), gain=this.ctx.createGain();
+      osc.type='triangle'; const t=this.ctx.currentTime+i*0.07;
+      osc.frequency.setValueAtTime(freq,t);
+      gain.gain.setValueAtTime(0,t); gain.gain.linearRampToValueAtTime(0.16,t+0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001,t+2.8);
+      osc.connect(gain); gain.connect(this.ctx.destination); osc.start(t); osc.stop(t+2.8);
+    });
+  }
+  playDoorCreak(isOpen) {
+    if (this.isMuted) return; this.init();
+    const osc=this.ctx.createOscillator(), gain=this.ctx.createGain();
+    osc.type='sawtooth';
+    osc.frequency.setValueAtTime(isOpen?110:210,this.ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(isOpen?230:100,this.ctx.currentTime+0.45);
+    gain.gain.setValueAtTime(0,this.ctx.currentTime); gain.gain.linearRampToValueAtTime(0.12,this.ctx.currentTime+0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0001,this.ctx.currentTime+0.5);
+    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(); osc.stop(this.ctx.currentTime+0.5);
+  }
+  playLegendSong(index) {
+    this.stopSong(); this.init();
+    this.activeLegendIndex=index; this.isPlaying=true; this.currentNoteIndex=0; this.songTimer=0;
+    const legend=LEGENDS_DATA[index];
+    this.currentPlaybackInterval=setInterval(()=>{
+      if(this.isMuted||!this.isPlaying) return;
+      const freq=legend.notes[this.currentNoteIndex%legend.notes.length]; this.currentNoteIndex++;
+      const osc=this.ctx.createOscillator(), gain=this.ctx.createGain();
+      osc.type='sine'; osc.frequency.setValueAtTime(freq,this.ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq*0.98,this.ctx.currentTime+0.4);
+      gain.gain.setValueAtTime(0.15,this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001,this.ctx.currentTime+0.45);
+      osc.connect(gain); gain.connect(this.ctx.destination); osc.start(); osc.stop(this.ctx.currentTime+0.45);
+    },400);
+    this.songTimerInterval=setInterval(()=>{ if(this.isPlaying){this.songTimer++;updatePlayerProgress();} },1000);
+    updatePlayerUI(legend); highlightActiveLegendFrame(index);
+  }
+  stopSong() {
+    if(this.currentPlaybackInterval){clearInterval(this.currentPlaybackInterval);this.currentPlaybackInterval=null;}
+    if(this.songTimerInterval){clearInterval(this.songTimerInterval);this.songTimerInterval=null;}
+    this.isPlaying=false;
+  }
+}
+const audioEngine = new StudioAudioEngine();
+
+function toggleAudio() {
+  audioEngine.isMuted=!audioEngine.isMuted;
+  const icon=document.getElementById('audio-icon');
+  icon.className=audioEngine.isMuted?'fa-solid fa-volume-xmark text-sm text-neutral-400':'fa-solid fa-volume-high text-sm text-amber-400';
+  if(!audioEngine.isMuted) audioEngine.playChime(659.25);
+}
+function updatePlayerUI(legend) {
+  const c=document.getElementById('music-player-container');
+  document.getElementById('player-avatar').src=legend.imageFile;
+  document.getElementById('player-title').textContent=legend.song;
+  document.getElementById('player-artist').textContent=legend.name;
+  document.getElementById('player-total-time').textContent=legend.duration;
+  c.classList.remove('translate-y-4','opacity-0'); c.classList.add('translate-y-0','opacity-100');
+  document.getElementById('player-play-icon').className='fa-solid fa-pause';
+}
+function updatePlayerProgress() {
+  const m=Math.floor(audioEngine.songTimer/60), s=audioEngine.songTimer%60;
+  document.getElementById('player-current-time').textContent=`${m}:${s<10?'0':''}${s}`;
+  document.getElementById('player-progress-bar').style.width=`${Math.min(100,(audioEngine.songTimer/280)*100)}%`;
+}
+function togglePlayPause() {
+  if(audioEngine.activeLegendIndex===-1) return;
+  const icon=document.getElementById('player-play-icon');
+  if(audioEngine.isPlaying){audioEngine.stopSong();icon.className='fa-solid fa-play';}
+  else{audioEngine.playLegendSong(audioEngine.activeLegendIndex);icon.className='fa-solid fa-pause';}
+}
+function playPrevLegend() { let i=audioEngine.activeLegendIndex-1; if(i<0)i=LEGENDS_DATA.length-1; audioEngine.playLegendSong(i); }
+function playNextLegend() { audioEngine.playLegendSong((audioEngine.activeLegendIndex+1)%LEGENDS_DATA.length); }
+function closeMusicPlayer() {
+  audioEngine.stopSong();
+  const c=document.getElementById('music-player-container');
+  c.classList.add('translate-y-4','opacity-0'); c.classList.remove('translate-y-0','opacity-100');
+  highlightActiveLegendFrame(-1);
+}
+function seekSong(event) {
+  const rect=event.currentTarget.getBoundingClientRect();
+  audioEngine.songTimer=Math.floor(((event.clientX-rect.left)/rect.width)*280);
+  updatePlayerProgress();
+}
+</script>
+
+<!-- Three.js Engine -->
+<script>
+let scene,camera,renderer,interactiveObjects=[],legendFrameMeshes=[],hoveredFrame=null;
+let cupboardGroup,pianoGroup,legendsGroup,sunSpotlight,ambientLight,windowLight;
+let leftDoorPivot,rightDoorPivot,cupboardDoorsOpen=false,leftDoorAngle=0,rightDoorAngle=0;
+let isMouseDown=false,mouseX=0,mouseY=0,targetRotationX=0,targetRotationY=0;
+let currentRotationX=0,currentRotationY=0,targetZoom=8.2,currentZoom=8.2;
+let isAutoRotating=false,touchStartX=0,touchStartY=0,touchPinchDist=0,clickTimeout=null;
+const defaultCameraPos={x:0,y:3.2,z:7.2},defaultLookAt={x:0,y:2.2,z:-3.8};
+let cameraTargetPos={...defaultCameraPos},cameraTargetLookAt={...defaultLookAt},cameraCurrentLookAt={...defaultLookAt};
+
+window.onload=function(){
+  initScene(); buildStudioRoom(); buildLegendsWall(); buildMahoganyArmoire(); buildUprightPiano();
+  setupEventListeners(); animate();
+};
+
+function initScene(){
+  const container=document.getElementById('canvas-container');
+  scene=new THREE.Scene(); scene.background=new THREE.Color(0x0a080d);
+  scene.fog=new THREE.FogExp2(0x0a080d,0.035);
+  camera=new THREE.PerspectiveCamera(45,window.innerWidth/window.innerHeight,0.1,100);
+  camera.position.set(0,3.2,7.2);
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(window.innerWidth,window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
+  container.appendChild(renderer.domElement);
+  ambientLight=new THREE.AmbientLight(0xffedd8,0.48); scene.add(ambientLight);
+  sunSpotlight=new THREE.SpotLight(0xffcaa0,3.8);
+  sunSpotlight.position.set(0,7.5,2.5); sunSpotlight.angle=Math.PI/3; sunSpotlight.penumbra=0.85;
+  sunSpotlight.castShadow=true; sunSpotlight.shadow.mapSize.width=2048; sunSpotlight.shadow.mapSize.height=2048;
+  scene.add(sunSpotlight);
+  windowLight=new THREE.DirectionalLight(0xffbe76,1.2);
+  windowLight.position.set(-6,5,-8); windowLight.castShadow=true; scene.add(windowLight);
+}
+
+function buildStudioRoom(){
+  const g=new THREE.Group();
+  const floorMat=new THREE.MeshStandardMaterial({color:0x221814,roughness:0.38,metalness:0.08});
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(16,14),floorMat);
+  floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; g.add(floor);
+  const wallMat=new THREE.MeshStandardMaterial({color:0x181519,roughness:0.85});
+  const bw=new THREE.Mesh(new THREE.PlaneGeometry(16,8),wallMat); bw.position.set(0,4,-5); bw.receiveShadow=true; g.add(bw);
+  const lw=new THREE.Mesh(new THREE.PlaneGeometry(16,8),wallMat); lw.position.set(-8,4,2); lw.rotation.y=Math.PI/2; lw.receiveShadow=true; g.add(lw);
+  const rw=new THREE.Mesh(new THREE.PlaneGeometry(16,8),wallMat); rw.position.set(8,4,2); rw.rotation.y=-Math.PI/2; rw.receiveShadow=true; g.add(rw);
+  scene.add(g);
+}
+</script>
+
+<script>
+// Returns a canvas texture with gold frame + name plate overlay drawn ON TOP of a real photo
+function generateFrameOverlayCanvas(legend){
+  const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=680;
+  const ctx=canvas.getContext('2d'); ctx.save();
+  // Dark background fill (shown while photo loads / as fallback)
+  ctx.fillStyle='#1a1210'; ctx.fillRect(0,0,512,680);
+  // Gold outer frame
+  ctx.strokeStyle='#d4a359'; ctx.lineWidth=14; ctx.strokeRect(10,10,492,660);
+  // Inner thin frame
+  ctx.strokeStyle='#8a632c'; ctx.lineWidth=4; ctx.strokeRect(22,22,468,636);
+  // Brass name plaque at bottom
+  const plaqGrad=ctx.createLinearGradient(40,570,472,650);
+  plaqGrad.addColorStop(0,'#2a1f10'); plaqGrad.addColorStop(0.5,'#3d2c14'); plaqGrad.addColorStop(1,'#2a1f10');
+  ctx.fillStyle=plaqGrad; ctx.fillRect(40,568,432,90);
+  ctx.strokeStyle='#d4a359'; ctx.lineWidth=3; ctx.strokeRect(40,568,432,90);
+  // Decorative corner dots
+  [[54,582],[482,582],[54,644],[482,644]].forEach(([x,y])=>{ctx.fillStyle='#d4a359';ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();});
+  // Artist name
+  ctx.fillStyle='#f5e2c4'; ctx.font='bold 22px "Plus Jakarta Sans",Arial,sans-serif'; ctx.textAlign='center';
+  ctx.shadowColor='#000'; ctx.shadowBlur=4;
+  ctx.fillText(legend.name.toUpperCase(),256,600);
+  // Subtitle
+  ctx.fillStyle='#d4a359'; ctx.font='15px "Plus Jakarta Sans",Arial,sans-serif'; ctx.shadowBlur=0;
+  ctx.fillText(legend.subtitle,256,626);
+  ctx.restore();
+  return canvas;
+}
+
+// UNUSED legacy - kept for fallback reference
+function generatePortraitCanvas_legacy(legend){
+  const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=680;
+  const ctx=canvas.getContext('2d'); ctx.save();
+  if(legend.id==='_spb_unused'){
+    ctx.fillStyle='#82a39d'; ctx.fillRect(0,0,512,680);
+    ctx.strokeStyle='#6f8f89'; ctx.lineWidth=4; ctx.strokeRect(40,20,140,500); ctx.strokeRect(330,20,140,500);
+    ctx.fillStyle='#1c1e22'; ctx.beginPath(); ctx.moveTo(100,680); ctx.lineTo(150,360); ctx.lineTo(362,360); ctx.lineTo(412,680); ctx.fill();
+    ctx.fillStyle='#a0aab2'; ctx.beginPath(); ctx.moveTo(210,360); ctx.lineTo(256,440); ctx.lineTo(302,360); ctx.fill();
+    ctx.fillStyle='#e5b18a'; ctx.beginPath(); ctx.arc(256,240,85,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#221e1d'; ctx.beginPath(); ctx.arc(256,200,90,Math.PI,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#111'; ctx.beginPath(); ctx.roundRect(195,210,55,35,8); ctx.roundRect(262,210,55,35,8); ctx.fill();
+    ctx.fillRect(245,220,22,5);
+    ctx.fillStyle='#221e1d'; ctx.beginPath(); ctx.ellipse(256,262,32,12,0,0,Math.PI); ctx.fill();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(256,275,22,0.1,Math.PI-0.1); ctx.stroke();
+    ctx.fillStyle='#888'; ctx.fillRect(320,320,35,120);
+    ctx.fillStyle='#aaa'; ctx.beginPath(); ctx.arc(337,305,28,0,Math.PI*2); ctx.fill();
+  } else if(legend.id==='ilayaraja'){
+    ctx.fillStyle='#121013'; ctx.fillRect(0,0,512,680);
+    ctx.fillStyle='#d69d72'; ctx.beginPath(); ctx.arc(256,210,80,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#dddddd'; ctx.beginPath(); ctx.arc(256,175,82,Math.PI*0.9,Math.PI*2.1); ctx.fill();
+    ctx.fillStyle='#b30000'; ctx.beginPath(); ctx.arc(256,190,6,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#eceae4'; ctx.beginPath(); ctx.moveTo(110,680); ctx.quadraticCurveTo(180,270,256,270); ctx.quadraticCurveTo(332,270,402,680); ctx.fill();
+    ctx.fillStyle='#b87333'; ctx.beginPath(); ctx.ellipse(280,550,110,130,-0.3,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#222'; ctx.beginPath(); ctx.arc(250,520,35,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#d4a359'; ctx.lineWidth=14; ctx.beginPath(); ctx.moveTo(230,550); ctx.lineTo(410,250); ctx.stroke();
+  } else if(legend.id==='yuvan'){
+    const grad=ctx.createLinearGradient(0,0,512,680); grad.addColorStop(0,'#55555d'); grad.addColorStop(1,'#1e1e24');
+    ctx.fillStyle=grad; ctx.fillRect(0,0,512,680);
+    ctx.fillStyle='#9e9ea6'; ctx.beginPath(); ctx.moveTo(90,680); ctx.lineTo(140,360); ctx.lineTo(372,360); ctx.lineTo(422,680); ctx.fill();
+    ctx.fillStyle='#cda17d'; ctx.beginPath(); ctx.arc(256,230,82,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#1a181b'; ctx.beginPath(); ctx.arc(256,180,88,Math.PI*0.85,Math.PI*2.15); ctx.fill();
+    ctx.fillStyle='#2a2628'; ctx.beginPath(); ctx.arc(256,260,52,0,Math.PI); ctx.fill();
+    ctx.fillStyle='#0a0a0c'; ctx.beginPath(); ctx.roundRect(190,205,58,32,6); ctx.roundRect(264,205,58,32,6); ctx.fill();
+    ctx.fillRect(242,215,26,5);
+  } else if(legend.id==='lata'){
+    ctx.fillStyle='#ede7d8'; ctx.fillRect(0,0,512,680);
+    ctx.fillStyle='#e8b894'; ctx.beginPath(); ctx.arc(256,220,80,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#b0b3b8'; ctx.beginPath(); ctx.arc(256,180,86,Math.PI*0.8,Math.PI*2.2); ctx.fill();
+    ctx.fillStyle='#990000'; ctx.beginPath(); ctx.arc(256,195,5,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#f9f8f3'; ctx.beginPath(); ctx.moveTo(100,680); ctx.lineTo(160,310); ctx.lineTo(352,310); ctx.lineTo(412,680); ctx.fill();
+    ctx.strokeStyle='#d4a359'; ctx.lineWidth=10; ctx.beginPath(); ctx.moveTo(150,680); ctx.lineTo(340,310); ctx.stroke();
+    ctx.fillStyle='#444'; ctx.fillRect(235,340,30,180);
+    ctx.fillStyle='#777'; ctx.beginPath(); ctx.arc(250,330,26,0,Math.PI*2); ctx.fill();
+  } else if(legend.id==='chithra'){
+    ctx.fillStyle='#3a131a'; ctx.fillRect(0,0,512,680);
+    ctx.fillStyle='#4a4d52'; ctx.beginPath(); ctx.moveTo(80,680); ctx.lineTo(150,340); ctx.lineTo(362,340); ctx.lineTo(432,680); ctx.fill();
+    ctx.fillStyle='#c73e63'; ctx.fillRect(100,360,90,320);
+    ctx.fillStyle='#e2aa82'; ctx.beginPath(); ctx.arc(210,230,80,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#1c1517'; ctx.beginPath(); ctx.arc(200,190,86,Math.PI*0.7,Math.PI*2.2); ctx.fill();
+    ctx.fillStyle='#cc0000'; ctx.beginPath(); ctx.arc(210,205,6,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#d4a359'; ctx.beginPath(); ctx.ellipse(370,260,75,95,0.2,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#8a632c'; ctx.beginPath(); ctx.ellipse(370,260,45,60,0.2,0,Math.PI*2); ctx.fill();
+  }
+  ctx.strokeStyle='#d4a359'; ctx.lineWidth=12; ctx.strokeRect(20,20,472,640);
+  ctx.fillStyle='#1c1510'; ctx.fillRect(40,550,432,85);
+  ctx.strokeStyle='#8d6e3e'; ctx.lineWidth=4; ctx.strokeRect(40,550,432,85);
+  ctx.fillStyle='#f5e2c4'; ctx.font='bold 24px "Plus Jakarta Sans",sans-serif'; ctx.textAlign='center';
+  ctx.fillText(legend.name.toUpperCase(),256,588);
+  ctx.fillStyle='#d4a359'; ctx.font='16px "Plus Jakarta Sans",sans-serif';
+  ctx.fillText(legend.subtitle,256,616);
+  ctx.restore();
+  return new THREE.CanvasTexture(canvas);
+}
+
+function buildLegendsWall(){
+  legendsGroup=new THREE.Group(); legendsGroup.position.set(0,4.3,-4.92);
+
+  // Neon sign
+  const signCanvas=document.createElement('canvas'); signCanvas.width=1024; signCanvas.height=160;
+  const sCtx=signCanvas.getContext('2d');
+  sCtx.fillStyle='#ffb703'; sCtx.font='bold 46px "Plus Jakarta Sans",sans-serif'; sCtx.textAlign='center';
+  sCtx.shadowColor='#ffaa00'; sCtx.shadowBlur=20; sCtx.fillText('♪  LEGENDS OF MUSIC  ♫',512,100);
+  const signMesh=new THREE.Mesh(new THREE.PlaneGeometry(5.2,0.82),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(signCanvas),transparent:true}));
+  signMesh.position.set(0,1.8,0); legendsGroup.add(signMesh);
+
+  const goldFrameMat=new THREE.MeshStandardMaterial({color:0x8a632c,metalness:0.85,roughness:0.25});
+  const zigY=[0.65,-0.60,0.75,-0.55,0.50];
+  const startX=-((LEGENDS_DATA.length-1)*1.55)/2;
+  const loader=new THREE.TextureLoader();
+
+  LEGENDS_DATA.forEach((legend,idx)=>{
+    const fc=new THREE.Group(); fc.position.set(startX+idx*1.55,zigY[idx],0);
+    const border=new THREE.Mesh(new THREE.BoxGeometry(1.35,1.8,0.08),goldFrameMat); border.castShadow=true; fc.add(border);
+
+    // Build initial canvas-based portrait as placeholder while photo loads
+    const overlayCanvas=generateFrameOverlayCanvas(legend);
+    const overlayCtx=overlayCanvas.getContext('2d');
+    // Placeholder gradient background
+    const bg=overlayCtx.createLinearGradient(0,0,0,560);
+    bg.addColorStop(0,'#1a1210'); bg.addColorStop(1,'#0d0a08');
+    overlayCtx.fillStyle=bg; overlayCtx.fillRect(24,24,464,540);
+    const placeholderTex=new THREE.CanvasTexture(overlayCanvas);
+
+    const portraitMat=new THREE.MeshStandardMaterial({map:placeholderTex,roughness:0.3,emissive:new THREE.Color(0x000000),emissiveIntensity:0});
+    const portraitMesh=new THREE.Mesh(new THREE.PlaneGeometry(1.35*0.92,1.8*0.92),portraitMat);
+    portraitMesh.position.z=0.045;
+    portraitMesh.userData={type:'legend_frame',legendIndex:idx,mat:portraitMat,borderMesh:border};
+    fc.add(portraitMesh); interactiveObjects.push(portraitMesh); legendFrameMeshes.push(portraitMesh);
+    legendsGroup.add(fc);
+
+    // Load actual photo and composite it onto a fresh canvas with gold frame overlay
+    const img=new Image();
+    img.onload=function(){
+      const photoCanvas=document.createElement('canvas'); photoCanvas.width=512; photoCanvas.height=680;
+      const pCtx=photoCanvas.getContext('2d');
+      // Draw photo scaled to fill the portrait area (leaving room for plaque)
+      pCtx.save();
+      // Rounded clip for the photo area only
+      pCtx.beginPath(); pCtx.rect(26,26,460,534); pCtx.clip();
+      // Scale & center image
+      const scale=Math.max(460/img.width,534/img.height);
+      const dw=img.width*scale, dh=img.height*scale;
+      const dx=26+(460-dw)/2, dy=26+(534-dh)/2;
+      pCtx.drawImage(img,dx,dy,dw,dh);
+      pCtx.restore();
+
+      // Subtle dark vignette over the photo
+      const vignette=pCtx.createRadialGradient(256,280,100,256,280,310);
+      vignette.addColorStop(0,'rgba(0,0,0,0)'); vignette.addColorStop(1,'rgba(0,0,0,0.55)');
+      pCtx.fillStyle=vignette; pCtx.fillRect(26,26,460,534);
+
+      // Re-draw gold frame and name plaque on top
+      // Gold outer frame
+      pCtx.strokeStyle='#d4a359'; pCtx.lineWidth=14; pCtx.strokeRect(10,10,492,660);
+      // Inner thin frame
+      pCtx.strokeStyle='#c8a050'; pCtx.lineWidth=4; pCtx.strokeRect(22,22,468,636);
+      // Divider line above plaque
+      pCtx.strokeStyle='#d4a359'; pCtx.lineWidth=2; pCtx.beginPath(); pCtx.moveTo(26,562); pCtx.lineTo(486,562); pCtx.stroke();
+      // Plaque background
+      const plaqGrad=pCtx.createLinearGradient(40,570,472,650);
+      plaqGrad.addColorStop(0,'#2a1f10'); plaqGrad.addColorStop(0.5,'#3d2c14'); plaqGrad.addColorStop(1,'#2a1f10');
+      pCtx.fillStyle=plaqGrad; pCtx.fillRect(26,562,460,96);
+      pCtx.strokeStyle='#d4a359'; pCtx.lineWidth=2; pCtx.strokeRect(26,562,460,96);
+      // Corner ornaments
+      [[42,576],[474,576],[42,644],[474,644]].forEach(([x,y])=>{
+        pCtx.fillStyle='#d4a359'; pCtx.beginPath(); pCtx.arc(x,y,5,0,Math.PI*2); pCtx.fill();
+      });
+      // Name text
+      pCtx.fillStyle='#f5e2c4'; pCtx.font='bold 22px Arial,sans-serif'; pCtx.textAlign='center';
+      pCtx.shadowColor='#000000'; pCtx.shadowBlur=6;
+      pCtx.fillText(legend.name.toUpperCase(),256,600);
+      pCtx.fillStyle='#d4a359'; pCtx.font='15px Arial,sans-serif'; pCtx.shadowBlur=0;
+      pCtx.fillText(legend.subtitle,256,626);
+
+      // Update the Three.js texture
+      const newTex=new THREE.CanvasTexture(photoCanvas);
+      portraitMat.map=newTex; portraitMat.needsUpdate=true;
+    };
+    img.onerror=function(){
+      // Keep placeholder on error — no crash
+      console.warn('Could not load image for',legend.name);
+    };
+    img.src=legend.imageFile;
+  });
+  scene.add(legendsGroup);
+}
+
+function highlightActiveLegendFrame(activeIndex){
+  legendFrameMeshes.forEach((mesh,idx)=>{
+    mesh.userData.mat.emissive.setHex(idx===activeIndex?0xd4a359:0x000000);
+    mesh.userData.mat.emissiveIntensity=idx===activeIndex?0.5:0;
+  });
+}
+</script>
+
+<script>
+function buildMahoganyArmoire(){
+  cupboardGroup=new THREE.Group(); cupboardGroup.userData={type:'cupboard',name:'Vintage Mahogany Armoire'};
+  const woodMat=new THREE.MeshStandardMaterial({color:0x482613,roughness:0.42,metalness:0.08});
+  const darkWoodMat=new THREE.MeshStandardMaterial({color:0x2b1509,roughness:0.5});
+  const innerWoodMat=new THREE.MeshStandardMaterial({color:0x3d2010,roughness:0.6});
+  const brassMat=new THREE.MeshStandardMaterial({color:0xd4a359,metalness:0.85,roughness:0.25});
+  const goldGlowMat=new THREE.MeshStandardMaterial({color:0xffb703,emissive:0xffaa00,emissiveIntensity:0.85,roughness:0.2});
+  const backWall=new THREE.Mesh(new THREE.BoxGeometry(2.76,4.4,0.1),innerWoodMat);
+  backWall.position.set(0,2.5,-0.85); backWall.userData=cupboardGroup.userData;
+  cupboardGroup.add(backWall); interactiveObjects.push(backWall);
+  [['-',1.32],['+',1.32]].forEach(([side,x],i)=>{
+    const wall=new THREE.Mesh(new THREE.BoxGeometry(0.12,4.4,1.8),woodMat);
+    wall.position.set(i===0?-x:x,2.5,0); wall.castShadow=true; wall.userData=cupboardGroup.userData;
+    cupboardGroup.add(wall); interactiveObjects.push(wall);
+  });
+  [1.2,2.5,3.7].forEach((shelfY,idx)=>{
+    const shelf=new THREE.Mesh(new THREE.BoxGeometry(2.5,0.08,1.6),innerWoodMat); shelf.position.set(0,shelfY,-0.05); shelf.receiveShadow=true; cupboardGroup.add(shelf);
+    if(idx===0){const box=new THREE.Mesh(new THREE.BoxGeometry(0.8,0.45,0.6),darkWoodMat); box.position.set(-0.6,shelfY+0.25,-0.1); cupboardGroup.add(box);}
+    else if(idx===1){const orb=new THREE.Mesh(new THREE.SphereGeometry(0.22,16,16),goldGlowMat); orb.position.set(0.5,shelfY+0.26,0); cupboardGroup.add(orb);}
+  });
+  const crown=new THREE.Mesh(new THREE.BoxGeometry(3.2,0.2,2.1),woodMat); crown.position.y=4.85; crown.castShadow=true; cupboardGroup.add(crown);
+  const plinth=new THREE.Mesh(new THREE.BoxGeometry(3.0,0.25,1.95),woodMat); plinth.position.y=0.28; plinth.castShadow=true; cupboardGroup.add(plinth);
+  const doorW=1.32,doorH=4.2,doorD=0.08;
+  leftDoorPivot=new THREE.Group(); leftDoorPivot.position.set(-1.32,2.5,0.9); cupboardGroup.add(leftDoorPivot);
+  const lDoor=new THREE.Mesh(new THREE.BoxGeometry(doorW,doorH,doorD),woodMat); lDoor.position.set(doorW/2,0,0); lDoor.castShadow=true; lDoor.userData=cupboardGroup.userData;
+  leftDoorPivot.add(lDoor); interactiveObjects.push(lDoor);
+  const lHandle=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.4,0.08),brassMat); lHandle.position.set(doorW-0.1,0,0.08); leftDoorPivot.add(lHandle);
+  rightDoorPivot=new THREE.Group(); rightDoorPivot.position.set(1.32,2.5,0.9); cupboardGroup.add(rightDoorPivot);
+  const rDoor=new THREE.Mesh(new THREE.BoxGeometry(doorW,doorH,doorD),woodMat); rDoor.position.set(-doorW/2,0,0); rDoor.castShadow=true; rDoor.userData=cupboardGroup.userData;
+  rightDoorPivot.add(rDoor); interactiveObjects.push(rDoor);
+  const rHandle=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.4,0.08),brassMat); rHandle.position.set(-doorW+0.1,0,0.08); rightDoorPivot.add(rHandle);
+  cupboardGroup.position.set(-5.5,0,-3.6); cupboardGroup.rotation.y=Math.PI/6;
+  scene.add(cupboardGroup);
+}
+
+function buildUprightPiano(){
+  pianoGroup=new THREE.Group(); pianoGroup.userData={type:'piano',name:'Classic Upright Piano'};
+  const woodMat=new THREE.MeshStandardMaterial({color:0x3d2417,roughness:0.38,metalness:0.05});
+  const darkWoodMat=new THREE.MeshStandardMaterial({color:0x27170e,roughness:0.45});
+  const keyWhiteMat=new THREE.MeshStandardMaterial({color:0xfbf9f2,roughness:0.2,metalness:0.05});
+  const keyBlackMat=new THREE.MeshStandardMaterial({color:0x181716,roughness:0.15});
+  const cushionMat=new THREE.MeshStandardMaterial({color:0xbf9b7a,roughness:0.75});
+  const upperCase=new THREE.Mesh(new THREE.BoxGeometry(3.6,2.2,0.9),woodMat); upperCase.position.set(0,2.6,-0.2); upperCase.castShadow=true; upperCase.userData=pianoGroup.userData;
+  pianoGroup.add(upperCase); interactiveObjects.push(upperCase);
+  const topLid=new THREE.Mesh(new THREE.BoxGeometry(3.7,0.12,0.98),woodMat); topLid.position.set(0,3.75,-0.2); pianoGroup.add(topLid);
+  const lowerPanel=new THREE.Mesh(new THREE.BoxGeometry(3.4,1.4,0.7),darkWoodMat); lowerPanel.position.set(0,0.8,-0.2); pianoGroup.add(lowerPanel);
+  const keybedBase=new THREE.Mesh(new THREE.BoxGeometry(3.6,0.18,0.85),woodMat); keybedBase.position.set(0,1.5,0.25); pianoGroup.add(keybedBase);
+  const kw=32, kWidth=3.1/kw;
+  for(let i=0;i<kw;i++){
+    const xPos=-1.52+i*kWidth+kWidth/2;
+    const wKey=new THREE.Mesh(new THREE.BoxGeometry(kWidth*0.9,0.08,0.52),keyWhiteMat); wKey.position.set(xPos,1.63,0.35); pianoGroup.add(wKey);
+    if(i%7!==2&&i%7!==6&&i<kw-1){const bKey=new THREE.Mesh(new THREE.BoxGeometry(kWidth*0.55,0.12,0.32),keyBlackMat); bKey.position.set(xPos+kWidth/2,1.69,0.25); pianoGroup.add(bKey);}
+  }
+  const benchBase=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.12,0.7),woodMat); benchBase.position.set(0,0.85,1.2); pianoGroup.add(benchBase);
+  const cushion=new THREE.Mesh(new THREE.BoxGeometry(1.56,0.14,0.66),cushionMat); cushion.position.set(0,0.98,1.2); pianoGroup.add(cushion);
+  [[-0.7,0.9],[0.7,0.9],[-0.7,1.5],[0.7,1.5]].forEach(([x,z])=>{
+    const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.03,0.8,12),woodMat); leg.position.set(x,0.4,z); pianoGroup.add(leg);
+  });
+  pianoGroup.position.set(4.8,0,-3.2); pianoGroup.rotation.y=-Math.PI/8;
+  scene.add(pianoGroup);
+}
+</script>
+
+<script>
+function setAtmosphereMood(mood){
+  audioEngine.playChime(783.99);
+  if(mood==='sunset'){scene.background.setHex(0x0d090d);scene.fog.color.setHex(0x0d090d);sunSpotlight.color.setHex(0xffcaa0);windowLight.color.setHex(0xffbe76);ambientLight.color.setHex(0xffedd8);}
+  else if(mood==='midnight'){scene.background.setHex(0x050614);scene.fog.color.setHex(0x050614);sunSpotlight.color.setHex(0x818cf8);windowLight.color.setHex(0x38bdf8);ambientLight.color.setHex(0x312e81);}
+  else if(mood==='forest'){scene.background.setHex(0x04120a);scene.fog.color.setHex(0x04120a);sunSpotlight.color.setHex(0x34d399);windowLight.color.setHex(0x10b981);ambientLight.color.setHex(0x064e3b);}
+}
+
+function toggleAutoRotate(){
+  isAutoRotating=!isAutoRotating;
+  document.getElementById('rotate-icon').className=isAutoRotating?'fa-solid fa-spin fa-spinner text-amber-400':'fa-solid fa-rotate text-amber-400';
+  document.getElementById('rotate-text').textContent=isAutoRotating?'Pause 360°':'Auto 360°';
+  if(isAutoRotating) audioEngine.playChime(587.33);
+}
+
+function setupEventListeners(){
+  const container=document.getElementById('canvas-container');
+  container.addEventListener('mousedown',(e)=>{isMouseDown=true;mouseX=e.clientX;mouseY=e.clientY;if(isAutoRotating)toggleAutoRotate();});
+  window.addEventListener('mouseup',()=>{isMouseDown=false;});
+  window.addEventListener('mousemove',(e)=>{
+    onPointerMove(e);
+    if(!isMouseDown) return;
+    targetRotationY+=(e.clientX-mouseX)*0.005; targetRotationX+=(e.clientY-mouseY)*0.005;
+    targetRotationX=Math.max(-Math.PI/6,Math.min(Math.PI/4,targetRotationX));
+    mouseX=e.clientX; mouseY=e.clientY;
+  });
+  container.addEventListener('touchstart',(e)=>{
+    if(e.touches.length===1){isMouseDown=true;touchStartX=e.touches[0].clientX;touchStartY=e.touches[0].clientY;if(isAutoRotating)toggleAutoRotate();}
+    else if(e.touches.length===2) touchPinchDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+  },{passive:true});
+  container.addEventListener('touchmove',(e)=>{
+    if(e.touches.length===1&&isMouseDown){
+      targetRotationY+=(e.touches[0].clientX-touchStartX)*0.006; targetRotationX+=(e.touches[0].clientY-touchStartY)*0.006;
+      targetRotationX=Math.max(-Math.PI/6,Math.min(Math.PI/4,targetRotationX));
+      touchStartX=e.touches[0].clientX; touchStartY=e.touches[0].clientY;
+    } else if(e.touches.length===2){
+      const nd=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+      targetZoom+=( touchPinchDist-nd)*0.01; targetZoom=Math.max(3.5,Math.min(11.0,targetZoom)); touchPinchDist=nd;
+    }
+  },{passive:true});
+  container.addEventListener('touchend',()=>{isMouseDown=false;});
+  container.addEventListener('wheel',(e)=>{targetZoom+=e.deltaY*0.005;targetZoom=Math.max(3.5,Math.min(11.0,targetZoom));});
+  container.addEventListener('click',onSceneClick);
+  container.addEventListener('dblclick',onSceneDblClick);
+  window.addEventListener('resize',onWindowResize);
+}
+
+function getCanvasMouseVector(event){
+  const rect=renderer.domElement.getBoundingClientRect();
+  return new THREE.Vector2(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
+}
+
+function onPointerMove(event){
+  const mouse=getCanvasMouseVector(event);
+  const raycaster=new THREE.Raycaster(); raycaster.setFromCamera(mouse,camera);
+  const intersects=raycaster.intersectObjects(legendFrameMeshes,true);
+  if(intersects.length>0){
+    const mesh=intersects[0].object;
+    if(hoveredFrame!==mesh){
+      if(hoveredFrame&&hoveredFrame.userData.legendIndex!==audioEngine.activeLegendIndex){hoveredFrame.userData.mat.emissive.setHex(0x000000);hoveredFrame.userData.mat.emissiveIntensity=0;}
+      hoveredFrame=mesh;
+      if(mesh.userData.legendIndex!==audioEngine.activeLegendIndex){mesh.userData.mat.emissive.setHex(0xd4a359);mesh.userData.mat.emissiveIntensity=0.35;}
+      document.body.style.cursor='pointer';
+    }
+  } else {
+    if(hoveredFrame){
+      if(hoveredFrame.userData.legendIndex!==audioEngine.activeLegendIndex){hoveredFrame.userData.mat.emissive.setHex(0x000000);hoveredFrame.userData.mat.emissiveIntensity=0;}
+      hoveredFrame=null; document.body.style.cursor='default';
+    }
+  }
+}
+
+function toggleCupboardDoors(){ cupboardDoorsOpen=!cupboardDoorsOpen; audioEngine.playDoorCreak(cupboardDoorsOpen); }
+
+function processClick(event){
+  const mouse=getCanvasMouseVector(event);
+  const raycaster=new THREE.Raycaster(); raycaster.setFromCamera(mouse,camera);
+  const intersects=raycaster.intersectObjects(interactiveObjects,true);
+  if(intersects.length>0){
+    let obj=intersects[0].object;
+    if(obj.userData&&obj.userData.type==='legend_frame'){audioEngine.playLegendSong(obj.userData.legendIndex);return;}
+    while(obj.parent&&obj.parent!==scene&&(!obj.userData||!obj.userData.type)) obj=obj.parent;
+    if(obj&&obj.userData&&obj.userData.type) focusInteractiveZone(obj.userData.type);
+  }
+}
+
+function onSceneClick(event){
+  if(clickTimeout!==null){clearTimeout(clickTimeout);clickTimeout=null;}
+  const e={clientX:event.clientX,clientY:event.clientY};
+  clickTimeout=setTimeout(()=>{clickTimeout=null;processClick(e);},220);
+}
+
+function onSceneDblClick(event){
+  if(clickTimeout!==null){clearTimeout(clickTimeout);clickTimeout=null;}
+  const mouse=getCanvasMouseVector(event);
+  const raycaster=new THREE.Raycaster(); raycaster.setFromCamera(mouse,camera);
+  const intersects=raycaster.intersectObjects(interactiveObjects,true);
+  if(intersects.length>0){
+    let obj=intersects[0].object;
+    while(obj.parent&&obj.parent!==scene&&(!obj.userData||!obj.userData.type)) obj=obj.parent;
+    if(obj&&obj.userData&&obj.userData.type==='cupboard') toggleCupboardDoors();
+  }
+}
+
+function focusInteractiveZone(type){
+  if(type==='legends'){audioEngine.playChime(659.25);cameraTargetPos={x:0,y:4.2,z:2.8};cameraTargetLookAt={x:0,y:4.2,z:-4.92};}
+  else if(type==='cupboard'){audioEngine.playChime(523.25);cameraTargetPos={x:-3.6,y:2.6,z:-0.6};cameraTargetLookAt={x:-5.5,y:2.5,z:-3.6};}
+  else if(type==='piano'){audioEngine.playPianoChord();cameraTargetPos={x:3.2,y:2.4,z:0.2};cameraTargetLookAt={x:4.8,y:1.8,z:-3.2};}
+}
+
+function resetCameraView(){
+  audioEngine.playChime(440); if(isAutoRotating) toggleAutoRotate();
+  cameraTargetPos={...defaultCameraPos}; cameraTargetLookAt={...defaultLookAt};
+  targetRotationX=0; targetRotationY=0; targetZoom=8.2;
+}
+
+function onWindowResize(){camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);}
+
+function animate(){
+  requestAnimationFrame(animate);
+  if(isAutoRotating) targetRotationY+=0.003;
+  const tLeft=cupboardDoorsOpen?-Math.PI*0.62:0, tRight=cupboardDoorsOpen?Math.PI*0.62:0;
+  leftDoorAngle+=(tLeft-leftDoorAngle)*0.08; rightDoorAngle+=(tRight-rightDoorAngle)*0.08;
+  if(leftDoorPivot&&rightDoorPivot){leftDoorPivot.rotation.y=leftDoorAngle;rightDoorPivot.rotation.y=rightDoorAngle;}
+  currentRotationX+=(targetRotationX-currentRotationX)*0.05; currentRotationY+=(targetRotationY-currentRotationY)*0.05;
+  currentZoom+=(targetZoom-currentZoom)*0.05;
+  camera.position.x+=(cameraTargetPos.x+Math.sin(currentRotationY)*currentZoom-camera.position.x)*0.05;
+  camera.position.y+=(cameraTargetPos.y+Math.sin(currentRotationX)*3-camera.position.y)*0.05;
+  camera.position.z+=(cameraTargetPos.z+Math.cos(currentRotationY)*currentZoom-camera.position.z)*0.05;
+  cameraCurrentLookAt.x+=(cameraTargetLookAt.x-cameraCurrentLookAt.x)*0.05;
+  cameraCurrentLookAt.y+=(cameraTargetLookAt.y-cameraCurrentLookAt.y)*0.05;
+  cameraCurrentLookAt.z+=(cameraTargetLookAt.z-cameraCurrentLookAt.z)*0.05;
+  camera.lookAt(cameraCurrentLookAt.x,cameraCurrentLookAt.y,cameraCurrentLookAt.z);
+  renderer.render(scene,camera);
+}
+</script>
+</body>
+</html>
