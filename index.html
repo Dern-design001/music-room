@@ -37,43 +37,6 @@ body {
 <!-- UI Overlay Layer -->
 <div class="relative z-10 flex flex-col justify-between w-full h-full p-4 sm:p-6 pointer-events-none">
 
-  <!-- Header -->
-  <header class="flex justify-between items-center w-full pointer-events-auto flex-wrap gap-3">
-    <div class="flex items-center space-x-3">
-      <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-600 via-amber-500 to-amber-300 flex items-center justify-center text-neutral-950 shadow-lg shadow-amber-500/25">
-        <i class="fa-solid fa-compact-disc text-lg"></i>
-      </div>
-      <div>
-        <h1 class="text-base font-bold tracking-wide text-neutral-100">Ghibli Studio Sanctuary</h1>
-        <p class="text-xs text-amber-400/90 font-medium">3D Interactive Musical Room</p>
-      </div>
-    </div>
-    <div class="flex items-center space-x-2 sm:space-x-3 flex-wrap justify-end gap-y-2">
-      <!-- Mood Presets -->
-      <div class="glass-panel rounded-2xl p-1 flex items-center space-x-1 border border-white/10">
-        <button onclick="setAtmosphereMood('sunset')" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-amber-300 hover:bg-amber-500/20 transition flex items-center space-x-1.5">
-          <i class="fa-solid fa-sun text-amber-400"></i><span class="hidden sm:inline">Sunset</span>
-        </button>
-        <button onclick="setAtmosphereMood('midnight')" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-indigo-300 hover:bg-indigo-500/20 transition flex items-center space-x-1.5">
-          <i class="fa-solid fa-moon text-indigo-400"></i><span class="hidden sm:inline">Midnight</span>
-        </button>
-        <button onclick="setAtmosphereMood('forest')" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 transition flex items-center space-x-1.5">
-          <i class="fa-solid fa-tree text-emerald-400"></i><span class="hidden sm:inline">Forest</span>
-        </button>
-      </div>
-      <button id="audio-toggle" onclick="toggleAudio()" class="p-2.5 rounded-2xl glass-panel text-neutral-300 hover:text-amber-400 border border-white/10 transition">
-        <i id="audio-icon" class="fa-solid fa-volume-high text-amber-400 text-sm"></i>
-      </button>
-      <button id="auto-rotate-toggle" onclick="toggleAutoRotate()" class="px-3.5 py-2.5 rounded-2xl glass-panel text-xs font-semibold text-neutral-200 hover:text-amber-300 border border-white/10 transition flex items-center space-x-2">
-        <i id="rotate-icon" class="fa-solid fa-rotate text-amber-400"></i>
-        <span id="rotate-text">Auto 360°</span>
-      </button>
-      <button onclick="resetCameraView()" class="px-3.5 py-2.5 rounded-2xl glass-panel text-xs font-semibold text-neutral-200 hover:text-amber-300 border border-white/10 transition flex items-center space-x-1.5">
-        <i class="fa-solid fa-arrows-to-eye"></i><span class="hidden md:inline">Reset</span>
-      </button>
-    </div>
-  </header>
-
   <!-- Music Player -->
   <div id="music-player-container" class="w-full flex justify-center pointer-events-none my-auto transition-all duration-500 transform translate-y-4 opacity-0">
     <div class="glass-panel active-player-glow rounded-3xl p-4 sm:p-5 max-w-lg w-full flex flex-col space-y-3 pointer-events-auto border border-amber-500/30">
@@ -125,7 +88,6 @@ body {
     <p class="text-[11px] text-neutral-400/90 bg-neutral-900/70 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/10 shadow-lg">
       ✨ Click any legend frame to play music • Double-click armoire to open • Drag to orbit 360°
     </p>
-  </footer>
 
 </div><!-- end overlay -->
 
