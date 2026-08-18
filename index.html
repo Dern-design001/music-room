@@ -208,9 +208,9 @@ let scene,camera,renderer,interactiveObjects=[],legendFrameMeshes=[],hoveredFram
 let cupboardGroup,pianoGroup,legendsGroup,sunSpotlight,ambientLight,windowLight;
 let leftDoorPivot,rightDoorPivot,cupboardDoorsOpen=false,leftDoorAngle=0,rightDoorAngle=0;
 let isMouseDown=false,mouseX=0,mouseY=0,targetRotationX=0,targetRotationY=0;
-let currentRotationX=0,currentRotationY=0,targetZoom=8.2,currentZoom=8.2;
+let currentRotationX=0,currentRotationY=0,targetZoom=6.97,currentZoom=6.97;
 let isAutoRotating=false,touchStartX=0,touchStartY=0,touchPinchDist=0,clickTimeout=null;
-const defaultCameraPos={x:0,y:3.2,z:7.2},defaultLookAt={x:0,y:2.2,z:-3.8};
+const defaultCameraPos={x:0,y:3.2,z:6.1},defaultLookAt={x:0,y:2.2,z:-3.8};
 let cameraTargetPos={...defaultCameraPos},cameraTargetLookAt={...defaultLookAt},cameraCurrentLookAt={...defaultLookAt};
 
 window.onload=function(){
@@ -624,7 +624,7 @@ function focusInteractiveZone(type){
 function resetCameraView(){
   audioEngine.playChime(440); if(isAutoRotating) toggleAutoRotate();
   cameraTargetPos={...defaultCameraPos}; cameraTargetLookAt={...defaultLookAt};
-  targetRotationX=0; targetRotationY=0; targetZoom=8.2;
+  targetRotationX=0; targetRotationY=0; targetZoom=6.97;
 }
 
 function onWindowResize(){camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);}
